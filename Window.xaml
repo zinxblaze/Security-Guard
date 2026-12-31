@@ -38,8 +38,13 @@
   <StackPanel Margin="28,25">
    <DockPanel>
     <Button Name="Browse" DockPanel.Dock="Right" Content="Choose file" Background="#77E3C0" Foreground="#0B2723" IsDefault="True"/>
-    <Path Data="M 17 2 L 32 8 L 32 18 Q 32 30 17 37 Q 2 30 2 18 L 2 8 Z" Fill="#77E3C0"/>
-    <Path Margin="-23,0,0,0" VerticalAlignment="Center" Data="M 0 6 L 5 11 L 15 0" Stroke="#102A28" StrokeThickness="3"/>
+    <Viewbox Name="Shield" Width="38" Height="38" VerticalAlignment="Center">
+     <Canvas Width="48" Height="48">
+      <Path Fill="#77E3C0" Data="M24,1 C26,1 36,6 43,7 Q45,7.5 45,10 L45,20 C45,33 36,42 25,47 Q24,47.5 23,47 C12,42 3,33 3,20 L3,10 Q3,7.5 5,7 C12,6 22,1 24,1 Z"/>
+      <Path Fill="#46CDA9" Data="M24,1 C26,1 36,6 43,7 Q45,7.5 45,10 L45,20 C45,33 36,42 25,47 L24,47.25 Z"/>
+      <Path Data="M14,23 L21,30 L34,16" Stroke="#10232A" StrokeThickness="5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Canvas>
+    </Viewbox>
     <TextBlock Text="Security Guard" Margin="16,0,0,0" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
    </DockPanel>
    <Border Background="#192934" CornerRadius="12" Margin="0,23,0,0" Padding="20,16">
