@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Security;
 using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace SecurityGuard
 {
@@ -193,13 +195,33 @@ if($s.Status -eq 'Valid' -and $s.SignerCertificate){
 </Configuration>";
         }
 
-        internal static void OpenSandbox(Report report)
+        // .NET Framework's path validation rejects NTFS alternate stream names.
+        [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+        static extern SafeFileHandle CreateFileW(string path, uint access, uint share,
+            IntPtr security, uint creation, uint flags, IntPtr template);
+
+        static void MarkDownload(string copy)
         {
-            if (!report.Clear || !File.Exists(SandboxExe)) throw new IOException("Sandbox unavailable.");
+            const uint genericWrite=0x40000000, createAlways=2;
+            using (var handle=CreateFileW(copy+":Zone.Identifier",genericWrite,0,IntPtr.Zero,
+                                         createAlways,0,IntPtr.Zero))
+            {
+                if (handle.IsInvalid)
+                    throw new IOException("Could not mark the staged download. Windows error "+Marshal.GetLastWin32Error());
+                using (var stream=new FileStream(handle,FileAccess.Write))
+                {
+                    var zone=Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
+                    stream.Write(zone,0,zone.Length);
+                }
+            }
+        }
+
+        internal static string StageSandbox(Report report,string sessions)
+        {
+            if (!report.Clear) throw new IOException("A clear Defender result is required.");
             var ext = Path.GetExtension(report.FileName).ToLowerInvariant();
             if (ext != ".exe" && ext != ".msi") throw new IOException("Only EXE and MSI files are supported.");
-            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Security-Guard","Sessions",Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(sessions,Guid.NewGuid().ToString("N"));
             string folder=Path.Combine(root,"Review");
             string xml=SandboxConfig(folder);
             Directory.CreateDirectory(folder);
@@ -210,9 +232,18 @@ if($s.Status -eq 'Valid' -and $s.SignerCertificate){
                 source.CopyTo(dest);
                 if (Digest(dest)!=report.Hash) throw new IOException("The installer changed. Scan it again.");
             }
-            File.WriteAllText(copy+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\n",Encoding.ASCII);
+            MarkDownload(copy);
             var config=Path.Combine(root,"Review.wsb");
             File.WriteAllText(config,xml,Encoding.UTF8);
+            return config;
+        }
+
+        internal static void OpenSandbox(Report report)
+        {
+            if (!File.Exists(SandboxExe)) throw new IOException("Sandbox unavailable.");
+            var sessions=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Security-Guard","Sessions");
+            string config=StageSandbox(report,sessions);
             Process.Start(new ProcessStartInfo(SandboxExe,"\""+config+"\""){UseShellExecute=false,WorkingDirectory=SystemDir});
         }
     }

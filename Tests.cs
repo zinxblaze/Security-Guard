@@ -53,6 +53,17 @@ namespace SecurityGuard
                 Report b=Checks.Inspect(Path.Combine(Environment.SystemDirectory,"notepad.exe"),Console.WriteLine);
                 Console.WriteLine(b.Defender+" / "+b.Signature+" / "+b.Publisher);
                 Check(b.Clear && b.Verified && b.Publisher.Contains("Microsoft"),"signed Windows file");
+                var config=Checks.StageSandbox(b,Path.GetFullPath(@"bin\SandboxTests"));
+                xml.Load(config);
+                var review=xml.SelectSingleNode("//HostFolder").InnerText;
+                var staged=Path.Combine(review,"Installer.exe");
+                using(var stream=File.OpenRead(staged))
+                    Check(Directory.GetFileSystemEntries(review).Length==1 && Checks.Digest(stream)==b.Hash,
+                        "sandbox stages exactly one matching installer");
+                bool refused=false;
+                try { Checks.StageSandbox(new Report { Clear=false,FileName=b.FileName },Path.GetFullPath("bin")); }
+                catch(IOException) { refused=true; }
+                Check(refused,"sandbox refuses unconfirmed scan");
                 var app=new Application();
                 var guard=new Guard(null);
                 var w=(Window)typeof(Guard).GetField("window",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(guard);
